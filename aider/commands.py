@@ -1679,6 +1679,55 @@ Just show me the edits I need to make.
         except Exception as e:
             self.io.tool_error(f"An unexpected error occurred while copying to clipboard: {str(e)}")
 
+    def cmd_k8s_sandbox_run(self, args):
+        """Run a command inside the isolated Kubernetes sandbox"""
+        if not args:
+            self.io.tool_error("Please provide a command to run in the sandbox.")
+            return
+
+        import argparse
+        import shlex
+        from k8s_agent_sandbox import SandboxClient
+
+        parser = argparse.ArgumentParser(prog="/k8s-sandbox-run", add_help=False)
+        parser.add_argument(
+            "-t", "--sandbox-template",
+            default="simple-sandbox-template",
+            help="Name of the sandbox template"
+        )
+        parser.add_argument("cmd", nargs=argparse.REMAINDER, help="The command to run")
+
+        try:
+            parsed_args, unknown = parser.parse_known_args(shlex.split(args))
+        except SystemExit:
+            self.io.tool_error("Failed to parse arguments. Usage: /k8s-sandbox-run [--sandbox-template NAME] <cmd>")
+            return
+
+        template_name = parsed_args.sandbox_template
+        cmd_to_run = " ".join(parsed_args.cmd + unknown).strip()
+
+        if not cmd_to_run:
+            self.io.tool_error("Please provide a command to execute.")
+            return
+
+        self.io.tool_output(f"Creating sandbox from template '{template_name}'...")
+        self.io.tool_output(f"Running command: {cmd_to_run}")
+
+        try:
+            client = SandboxClient()
+            sandbox = client.create_sandbox(template_name)
+            result = sandbox.commands.run(cmd_to_run)
+
+            # Output the results to the Aider chat context
+            self.io.tool_output("Sandbox output:\n" + result.stdout)
+            if result.stderr:
+                self.io.tool_error("Sandbox errors:\n" + result.stderr)
+
+        except Exception as e:
+            self.io.tool_error(f"Sandbox execution failed: {str(e)}")
+        finally:
+            sandbox.terminate()
+
 
 def expand_subdir(file_path):
     if file_path.is_file():
