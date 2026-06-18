@@ -717,6 +717,14 @@ def get_parser(default_config_files, git_root):
         default=None,
         help="Specify the input device name for voice recording",
     )
+    ######
+    group = parser.add_argument_group("Execution & Sandboxing")
+    group.add_argument(
+        "--k8s-sandbox",
+        action="store_true",
+        help="Enable the autonomous Kubernetes agent sandbox for code testing.",
+        default=False,
+    )
 
     ######
     group = parser.add_argument_group("Other settings")
